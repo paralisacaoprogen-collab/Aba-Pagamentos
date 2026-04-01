@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XFC - Arena Premium</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+        body { 
+            font-family: 'Inter', sans-serif; color: white; 
+            background: linear-gradient(rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.95)), url('XFC.jpeg');
+            background-size: cover; background-position: center; background-attachment: fixed; min-height: 100vh;
+        }
+        .glass-card { background: rgba(20, 20, 20, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(251, 191, 36, 0.2); }
+        [x-cloak] { display: none !important; }
+        .pos-GOL { background: #ef4444; } .pos-ZAG { background: #3b82f6; }
+        .pos-MEI { background: #fbbf24; color: black; } .pos-ATA { background: #f97316; }
+    </style>
+</head>
+<body x-data="xfcArena()" x-init="init()">
+
+    <header class="bg-yellow-500 p-4 sticky top-0 z-50 shadow-2xl">
+        <div class="max-w-4xl mx-auto flex justify-between items-center text-black">
+            <h1 class="font-extrabold italic text-xl uppercase">XFC ARENA</h1>
+            <div class="flex gap-2">
+                <span class="text-[10px] bg-black/10 px-2 py-1 rounded font-bold" x-text="listaSorteio.length + ' NO JOGO'"></span>
+                <button @click="limparSorteioManual()" class="text-[10px] bg-black text-white px-2 py-1 rounded font-bold uppercase">Zerar Sorteio</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="fixed right-4 top-1/2 -translate-y-1/2 z-[100] flex flex-col gap-3">
+        <template x-for="tipo in ['mensalista', 'mantenedor']">
+            <div x-data="{ open: false }" class="relative flex items-center justify-end">
+                <div x-show="open" x-transition @click.away="open = false" class="absolute right-14 bg-zinc-900 border border-yellow-500 p-4 rounded-2xl w-64 shadow-2xl">
+                    <h4 class="text-yellow-500 font-black text-sm uppercase mb-1" x-text="tipo"></h4>
+                    <p class="text-[9px] text-red-500 font-bold mb-2 uppercase">Limite de pagamento: Dia 20</p>
+                    <button @click="copiarPix(tipo)" class="w-full bg-yellow-500 text-black text-[10px] font-black py-2 rounded-lg uppercase">Copiar Código PIX</button>
+                </div>
+                <button @click="open = !open" :class="tipo === 'mensalista' ? 'bg-yellow-500' : 'bg-cyan-500'" class="w-12 h-12 rounded-2xl flex items-center justify-center border-2 border-black shadow-lg">
+                    <span class="text-black font-black text-xl" x-text="tipo === 'mensalista' ? 'M' : '🛡️'"></span>
+                </button>
+            </div>
+        </template>
+    </div>
+
+    <main class="max-w-4xl mx-auto p-4 space-y-6">
+        <div x-show="etapa === 'cadastro'" class="space-y-6">
+            <button @click="abrirCadastro()" class="w-full bg-yellow-500 text-black py-6 rounded-2xl font-black text-2xl shadow-lg uppercase">⚽ ENTRAR NA LISTA</button>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <template x-for="j in listaSorteio" :key="j.id">
+                    <div :class="diaAtual > 20 && j.tipo !== 'visitante' ? 'border-red-600' : 'border-yellow-500'" class="glass-card p-4 rounded-2xl flex justify-between items-center border-l-4">
+                        <div class="flex items-center gap-4">
+                            <div :class="'pos-' + j.posicao" class="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-xs" x-text="j.posicao"></div>
+                            <div>
+                                <div class="font-bold uppercase text-yellow-500" x-text="j.nome"></div>
+                                <div class="text-[10px] text-slate-400 font-bold uppercase" x-text="j.tipo"></div>
+                            </div>
+                        </div>
+                        <template x-if="diaAtual > 20 && j.tipo !== 'visitante'"><span class="text-red-500 font-black text-[9px]">PENDENTE</span></template>
+                    </div>
+                </template>
+            </div>
+
+            <button x-show="listaSorteio.length >= 4" @click="sortear()" class="w-full bg-white text-black py-4 rounded-2xl font-black text-xl uppercase">Sortear Times ⚡</button>
+        </div>
+
+        <div x-show="etapa === 'resultado'" class="space-y-6" x-cloak>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <template x-for="(time, i) in timesGerados">
+                    <div class="glass-card rounded-3xl overflow-hidden border-2 border-yellow-500/30">
+                        <div class="bg-yellow-500 p-3 font-black text-center text-black" x-text="'TIME ' + (i+1)"></div>
+                        <div class="p-4 space-y-2">
+                            <template x-for="p in time">
+                                <div class="bg-white/5 p-3 rounded-xl flex justify-between items-center">
+                                    <span class="font-bold uppercase" x-text="p.nome"></span>
+                                    <span class="text-[10px] text-yellow-500 font-bold" x-text="p.posicao"></span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+            </div>
+            <button @click="etapa = 'cadastro'" class="w-full bg-zinc-800 py-4 rounded-2xl font-bold text-yellow-500">Voltar</button>
+        </div>
+    </main>
+
+    <section class="max-w-4xl mx-auto p-4 mt-10 border-t border-white/10">
+        <h2 class="text-center font-black text-yellow-500 uppercase text-xs mb-6 tracking-widest">Painel Administrativo</h2>
+        
+        <div x-show="!acessoDiretoria" class="glass-card p-6 rounded-3xl text-center max-w-sm mx-auto">
+            <input type="password" x-model="senhaInput" placeholder="Senha" class="w-full bg-black border border-white/20 p-3 rounded-xl text-center mb-3 text-white">
+            <button @click="loginDiretoria()" class="w-full bg-zinc-800 text-yellow-500 py-3 rounded-xl font-black text-xs">ACESSAR SISTEMA</button>
+        </div>
+
+        <div x-show="acessoDiretoria" x-cloak class="space-y-8 animate-list">
+            <div class="space-y-4">
+                <div class="bg-green-600 p-4 rounded-2xl flex justify-between items-center">
+                    <h3 class="font-black uppercase italic text-black">💰 FINANCEIRO MENSAL</h3>
+                    <span class="text-[10px] bg-black text-white px-2 py-1 rounded font-bold uppercase" x-text="listaFinanceiro.length + ' PAGOS'"></span>
+                </div>
+                <div class="grid gap-2">
+                    <template x-for="pago in listaFinanceiro" :key="pago.id">
+                        <div class="glass-card p-3 rounded-xl flex justify-between items-center border-l-4 border-green-500">
+                            <span class="font-black uppercase text-xs" x-text="pago.nome + ' (' + pago.tipo + ')'"></span>
+                            <button @click="removerFinanceiro(pago.id)" class="text-red-500 text-xs font-bold">REMOVER</button>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <div class="bg-yellow-500 p-4 rounded-2xl flex justify-between items-center text-black">
+                    <h3 class="font-black uppercase italic">🎮 GESTÃO DE PRESENÇA</h3>
+                </div>
+                <div class="grid gap-2">
+                    <template x-for="j in listaSorteio" :key="j.id">
+                        <div class="glass-card p-3 rounded-xl flex justify-between items-center border-l-4 border-white">
+                            <span class="font-black uppercase text-xs" x-text="j.nome"></span>
+                            <button @click="removerSorteio(j.id)" class="text-red-500 text-xs font-bold font-black">EXCLUIR</button>
+                        </div>
+                    </template>
+                </div>
+            </div>
+            <button @click="acessoDiretoria = false" class="w-full py-4 text-slate-500 font-bold uppercase text-xs tracking-widest">Fechar Painel</button>
+        </div>
+    </section>
+
+    <div x-show="showModal" class="fixed inset-0 bg-black/95 z-[200] flex items-center justify-center p-4" x-cloak>
+        <div class="glass-card p-8 rounded-3xl w-full max-w-sm space-y-4">
+            <h3 class="font-black text-xl text-yellow-500 text-center uppercase">Cadastro</h3>
+            <input x-model="form.nome" type="text" placeholder="Nome" class="w-full bg-black p-4 rounded-xl border border-yellow-500/30 text-white uppercase font-bold">
+            <div class="grid grid-cols-2 gap-2">
+                <select x-model="form.posicao" class="bg-black p-3 rounded-xl text-white text-xs border border-white/10">
+                    <option value="GOL">Goleiro</option><option value="ZAG">Zagueiro</option><option value="MEI">Meio-Campo</option><option value="ATA">Atacante</option>
+                </select>
+                <select x-model="form.tipo" class="bg-black p-3 rounded-xl text-white text-xs border border-white/10">
+                    <option value="visitante">Visitante</option><option value="mensalista">Mensalista</option><option value="mantenedor">Mantenedor</option>
+                </select>
+            </div>
+            <button @click="processarInscricao()" class="w-full bg-yellow-500 text-black py-4 rounded-xl font-black uppercase" 
+                    x-text="form.tipo === 'visitante' ? 'Confirmar' : 'Ir para Pagamento'"></button>
+            <button @click="showModal = false" class="w-full text-zinc-500 text-[10px] font-bold uppercase">Voltar</button>
+        </div>
+    </div>
+
+    <div x-show="showPagamento" class="fixed inset-0 bg-black/98 z-[300] flex items-center justify-center p-4" x-cloak>
+        <div class="glass-card p-6 rounded-3xl w-full max-w-sm text-center space-y-6">
+            <div class="bg-white p-2 inline-block rounded-xl mx-auto">
+                <img :src="'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=' + encodeURIComponent(getPix(form.tipo))">
+            </div>
+            <h3 class="text-xl font-black text-yellow-500 uppercase" x-text="form.tipo"></h3>
+            <p class="text-white text-2xl font-black italic" x-text="form.tipo === 'mensalista' ? 'R$ 70,00' : 'R$ 100,00'"></p>
+            <button @click="finalizarTudo()" class="w-full bg-yellow-500 text-black py-4 rounded-xl font-black uppercase">Concluído e Adicionar Nome</button>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = "https://api.npoint.io/984e78ad13082606114b";
+        function xfcArena() {
+            return {
+                etapa: 'cadastro', showModal: false, showPagamento: false, acessoDiretoria: false,
+                senhaInput: '', diaAtual: new Date().getDate(),
+                listaSorteio: [], listaFinanceiro: [], timesGerados: [],
+                form: { nome: '', posicao: 'MEI', tipo: 'visitante' },
+
+                async init() {
+                    await this.syncData();
+                    const hoje = new Date();
+                    const ref = `${hoje.getMonth()+1}-${hoje.getFullYear()}`;
+                    if(localStorage.getItem('xfc_ref') !== ref) {
+                        await this.salvarDados([], this.listaFinanceiro);
+                        localStorage.setItem('xfc_ref', ref);
+                    }
+                    setInterval(() => this.syncData(), 8000);
+                },
+
+                async syncData() {
+                    try {
+                        const res = await fetch(API_URL);
+                        const d = await res.json();
+                        this.listaSorteio = d.sorteio || [];
+                        this.listaFinanceiro = d.financeiro || [];
+                    } catch(e) {}
+                },
+
+                async salvarDados(sorteio, financeiro) {
+                    await fetch(API_URL, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ sorteio, financeiro }) });
+                    this.listaSorteio = sorteio; this.listaFinanceiro = financeiro;
+                },
+
+                abrirCadastro() { this.form.nome = ''; this.showModal = true; },
+
+                processarInscricao() {
+                    if(!this.form.nome.trim()) return alert("Nome!");
+                    if(this.form.tipo === 'visitante') this.finalizarTudo();
+                    else { this.showModal = false; this.showPagamento = true; }
+                },
+
+                async finalizarTudo() {
+                    const novo = { ...this.form, id: Date.now(), nome: this.form.nome.toUpperCase() };
+                    let novaFin = [...this.listaFinanceiro];
+                    if(novo.tipo !== 'visitante' && !novaFin.find(p => p.nome === novo.nome)) novaFin.push(novo);
+                    await this.salvarDados([...this.listaSorteio, novo], novaFin);
+                    this.showModal = false; this.showPagamento = false;
+                    confetti({ particleCount: 100 });
+                },
+
+                loginDiretoria() {
+                    if(this.senhaInput === 'Diretoria') this.acessoDiretoria = true;
+                    else alert("Senha Incorreta");
+                },
+
+                async removerSorteio(id) {
+                    await this.salvarDados(this.listaSorteio.filter(j => j.id !== id), this.listaFinanceiro);
+                },
+
+                async removerFinanceiro(id) {
+                    if(confirm("Remover do Financeiro Mensal?"))
+                    await this.salvarDados(this.listaSorteio, this.listaFinanceiro.filter(j => j.id !== id));
+                },
+
+                async limparSorteioManual() {
+                    if(confirm("Zerar apenas lista do sorteio?")) await this.salvarDados([], this.listaFinanceiro);
+                },
+
+                sortear() {
+                    let l = [...this.listaSorteio].sort(() => Math.random() - 0.5);
+                    const t1 = [], t2 = [];
+                    l.forEach((j, i) => i % 2 === 0 ? t1.push(j) : t2.push(j));
+                    this.timesGerados = [t1, t2]; this.etapa = 'resultado';
+                    confetti({ particleCount: 200, spread: 80 });
+                },
+
+                getPix(t) {
+                    return t === 'mensalista' ? "00020101021126360014br.gov.bcb.pix011442180353000160520400005303986540570.005802BR5920ALMEIDA REPRESENTACO6009SAO PAULO62070503***6304C43E" : "00020101021126360014br.gov.bcb.pix0114421803530001605204000053039865406100.005802BR5920ALMEIDA REPRESENTACO6009SAO PAULO62070503***63041FFD";
+                },
+
+                copiarPix(t) {
+                    navigator.clipboard.writeText(this.getPix(t)); alert("PIX Copiado!");
+                }
+            }
+        }
+    </script>
+</body>
+</html>
